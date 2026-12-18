@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>تكسي العراق | رحلات آمنة وسريعة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --primary: #f59e0b;
+      --primary-dark: #d97706;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --success: #10b981;
+      --danger: #ef4444;
+      --info: #3b82f6;
+    }
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 40px; }
+    .container { max-width: 540px; margin: 0 auto; padding: 16px; }
+    header {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border-bottom: 2px solid var(--primary);
+      padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; color: var(--primary); }
+    .card { background: var(--card); border-radius: 16px; padding: 18px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
+    h2, h3 { margin: 0 0 12px 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--card-light);
+      background: #0f172a; color: var(--text); font-size: 0.95rem; margin-bottom: 12px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    .btn {
+      width: 100%; padding: 13px; border: none; border-radius: 12px; font-weight: 700; font-size: 1rem;
+      cursor: pointer; transition: 0.2s; display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+    }
+    .btn-primary { background: var(--primary); color: #0f172a; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+    .btn-sm { padding: 7px 12px; font-size: 0.85rem; width: auto; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; background: #0f172a; padding: 6px; border-radius: 14px; }
+    .tab { flex: 1; text-align: center; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 0.9rem; color: var(--muted); }
+    .tab.active { background: var(--primary); color: #0f172a; }
+    .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; display: inline-block; }
+    .badge-pending { background: rgba(245,158,11,0.2); color: var(--primary); }
+    .badge-accepted { background: rgba(59,130,246,0.2); color: #60a5fa; }
+    .badge-arrived { background: rgba(139,92,246,0.2); color: #a78bfa; }
+    .badge-ongoing { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge-completed { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .badge-cancelled { background: rgba(239,68,68,0.2); color: #f87171; }
+    .hidden { display: none !important; }
+    .row { display: flex; gap: 10px; }
+    .row > * { flex: 1; }
+    .stat-box { background: #0f172a; padding: 12px; border-radius: 12px; text-align: center; border: 1px solid var(--card-light); }
+    .stat-val { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
+    .stat-lbl { font-size: 0.75rem; color: var(--muted); }
+    #mapContainer { height: 240px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--primary); z-index: 1; }
+    .ride-item { background: #0f172a; padding: 14px; border-radius: 12px; margin-bottom: 12px; border-right: 4px solid var(--primary); }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; padding: 12px 20px; border-radius: 30px;
+      border: 1px solid var(--primary); z-index: 9999; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      text-align: center; width: 90%; max-width: 420px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">🚖 تكسي العراق</div>
+  <div id="userHeaderInfo" class="hidden" style="display:flex; align-items:center; gap:8px;">
+    <span id="headerUserName" style="font-size:0.85rem; color:var(--muted);"></span>
+    <button onclick="logoutUser()" class="btn btn-danger btn-sm">خروج</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- شاشة المصادقة -->
+  <div id="authSection">
+    <div class="card">
+      <div class="tabs">
+        <div class="tab active" id="tabLogin" onclick="switchAuthTab('login')">تسجيل الدخول</div>
+        <div class="tab" id="tabRegister" onclick="switchAuthTab('register')">حساب جديد</div>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <label>رقم الهاتف العراقي (أو بريد الإدارة)</label>
+        <input type="text" id="loginIdentifier" placeholder="مثال: 07801234567" required />
+        <label>كلمة المرور</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" required />
+        <button type="submit" class="btn btn-primary">دخول إلى تكسي العراق</button>
+      </form>
+
+      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+        <label>نوع الحساب</label>
+        <select id="regRole" onchange="toggleDriverFields()">
+          <option value="passenger">راكب (طلب تكسي)</option>
+          <option value="driver">سائق تكسي (كابتن)</option>
+        </select>
+
+        <label>الاسم الكامل</label>
+        <input type="text" id="regName" placeholder="الاسم الثلاثي أو اللقب" required />
+
+        <label>رقم الهاتف العراقي المحلي (11 رقم)</label>
+        <input type="tel" id="regPhone" placeholder="077 / 078 / 075..." maxlength="11" required />
+
+        <label>المحافظة</label>
+        <select id="regGov" required></select>
+
+        <div id="driverExtraFields" class="hidden">
+          <label>نوع وموديل السيارة</label>
+          <input type="text" id="regCarModel" placeholder="مثال: النترا 2020 أبيض" />
+          <label>رقم لوحة السيارة</label>
+          <input type="text" id="regCarPlate" placeholder="مثال: 12345 أ المثنى" />
+        </div>
+
+        <label>كلمة المرور (6 أحرف أو أرقام على الأقل)</label>
+        <input type="password" id="regPassword" minlength="6" placeholder="اختر كلمة مرور" required />
+
+        <button type="submit" class="btn btn-primary">إنشاء الحساب</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- لوحة الراكب -->
+  <div id="passengerSection" class="hidden">
+    <div class="card">
+      <h3>📍 اطلب رحلتك الآن</h3>
+      <form id="rideRequestForm" onsubmit="createRide(event)">
+        <label>المحافظة (إجباري)</label>
+        <select id="rideGov" onchange="populateAreas()" required></select>
+
+        <div class="row">
+          <div>
+            <label>منطقة الانطلاق (إجباري)</label>
+            <select id="pickupArea" onchange="estimateFare()" required></select>
+          </div>
+          <div>
+            <label>منطقة الوجهة (إجباري)</label>
+            <select id="dropoffArea" onchange="estimateFare()" required></select>
+          </div>
+        </div>
+
+        <label>أقرب نقطة دلالة للانطلاق (إجباري)</label>
+        <input type="text" id="pickupLandmark" placeholder="مثال: قرب مستشفى الرميثة العام / مجاور جامع..." required />
+
+        <label>أقرب نقطة دلالة للوجهة (إجباري)</label>
+        <input type="text" id="dropoffLandmark" placeholder="مثال: سوق السماوة الكبير / تقاطع..." required />
+
+        <div style="margin-bottom:12px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleMap()">🗺️ تحديد موقعي على الخريطة (اختياري)</button>
+          <span id="gpsStatus" style="font-size:0.8rem; color:var(--success); margin-right:8px;"></span>
+        </div>
+        <div id="mapWrapper" class="hidden">
+          <div id="mapContainer"></div>
+          <p style="font-size:0.78rem; color:var(--muted); margin-top:-6px;">اضغط على الخريطة أو استخدم زر GPS لتثبيت نقطة الانطلاق بدقة.</p>
+          <button type="button" class="btn btn-info btn-sm" style="margin-bottom:10px;" onclick="locateUserGPS()">📡 جلب موقعي الحالي GPS</button>
+        </div>
+
+        <div class="stat-box" style="margin-bottom:12px;">
+          <div class="stat-lbl">الأجرة التقديرية للرحلة</div>
+          <div class="stat-val" id="estimatedPriceDisplay">3,000 د.ع</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">🚖 تأكيد طلب التكسي</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>🚕 رحلاتي النشطة والسابقة</h3>
+      <div id="passengerRidesList">جاري التحميل...</div>
+    </div>
+  </div>
+
+  <!-- لوحة السائق -->
+  <div id="driverSection" class="hidden">
+    <div id="driverPendingApproval" class="card hidden" style="border-color:var(--primary);">
+      <h3>⏳ حسابك قيد المراجعة</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">تم تسجيل بياناتك بنجاح. يرجى انتظار موافقة الإدارة لتفعيل استقبال الطلبات.</p>
+    </div>
+
+    <div id="driverActiveDashboard" class="hidden">
+      <div class="card">
+        <h3>💰 محفظة الكابتن</h3>
+        <div class="row">
+          <div class="stat-box">
+            <div class="stat-lbl">الرصيد المتاح</div>
+            <div class="stat-val" id="drvWalletBalance">0 د.ع</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">إجمالي الأرباح</div>
+            <div class="stat-val" id="drvTotalEarned" style="color:var(--success);">0 د.ع</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">العمولات المستقطعة</div>
+            <div class="stat-val" id="drvTotalComm" style="color:var(--danger);">0 د.ع</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🔥 رحلتي الحالية</h3>
+        <div id="driverCurrentRide">لا توجد رحلة نشطة حالياً.</div>
+      </div>
+
+      <div class="card">
+        <h3>🔔 طلبات الركاب القريبة (مباشر)</h3>
+        <div id="availableRidesList">بانتظار طلبات جديدة...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- لوحة تحكم الإدارة -->
+  <div id="adminSection" class="hidden">
+    <div class="tabs">
+      <div class="tab active" onclick="switchAdminTab('drivers', this)">السائقين والمحافظ</div>
+      <div class="tab" onclick="switchAdminTab('rides', this)">الرحلات</div>
+      <div class="tab" onclick="switchAdminTab('settings', this)">التسعيرة</div>
+    </div>
+
+    <div id="adminDriversTab" class="card">
+      <h3>🚘 إدارة السائقين وشحن المحافظ</h3>
+      <div id="adminDriversList">جاري التحميل...</div>
+    </div>
+
+    <div id="adminRidesTab" class="card hidden">
+      <h3>📊 مراقبة كافة الرحلات</h3>
+      <div id="adminRidesList">جاري التحميل...</div>
+    </div>
+
+    <div id="adminSettingsTab" class="card hidden">
+      <h3>⚙️ إعدادات الأجرة والعمولة</h3>
+      <label>الأجرة الأساسية داخل نفس المنطقة (دينار عراقي)</label>
+      <input type="number" id="setBaseFare" value="3000" />
+      <label>أجرة التنقل بين منطقتين مختلفتين (دينار عراقي)</label>
+      <input type="number" id="setInterAreaFare" value="5000" />
+      <label>نسبة عمولة التطبيق من السائق (%)</label>
+      <input type="number" id="setCommissionPct" value="10" />
+      <label>الحد الأدنى لرصيد السائق لاستقبال الطلبات (د.ع)</label>
+      <input type="number" id="setMinBalance" value="-5000" />
+      <button onclick="saveAdminSettings()" class="btn btn-primary">💾 حفظ الإعدادات</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, doc, setDoc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCvOxDhQjNnWjZ3XXzMGbhKB9han3MAKAws",
+    authDomain: "mawjoodin-iraq.firebaseapp.com",
+    projectId: "mawjoodin-iraq",
+    storageBucket: "mawjoodin-iraq.firebasestorage.app",
+    messagingSenderId: "234288100738",
+    appId: "1:234288100738:web:b29a313af1a25cf90e4b9b",
+    measurementId: "G-KV773219ER"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const ADMIN_EMAIL = "alrwaibdahalawrbyh8@gmail.com";
+
+  const IRAQ_LOCATIONS = {
+    "المثنى": ["الرميثة - المركز", "الرميثة - حي العسكري", "الرميثة - حي المعلمين", "الرميثة - حي الزهراء", "الرميثة - حي الحسين", "السماوة - المركز", "السماوة - حي الحسين", "السماوة - القشلة", "الوركاء", "الخضر", "الهلال", "النجمي"],
+    "بغداد": ["الكرادة", "المنصور", "زيونة", "الأعظمية", "الكاظمية", "الدورة", "مدينة الصدر", "الشعب", "الغزالية", "البياع"],
+    "البصرة": ["العشار", "الجزائر", "المعقل", "الزبير", "أبو الخصيب", "القرنة", "حي الحسين"],
+    "ذي قار": ["الناصرية - المركز", "الشطرة", "الرفاعي", "سوق الشيوخ"],
+    "الديوانية": ["الديوانية - المركز", "عفك", "الشامية", "الحمزة"],
+    "النجف": ["النجف - المركز", "الكوفة", "المناذرة"],
+    "كربلاء": ["كربلاء - المركز", "الحر", "الهندية"],
+    "بابل": ["الحلة - المركز", "المسيب", "المحاويل", "الهاشمية"],
+    "أربيل": ["أربيل - المركز", "عينكاوة", "شقلاوة"],
+    "نينوى": ["الموصل - الأيسر", "الموصل - الأيمن", "تلعفر"]
+  };
+
+  let currentUser = null;
+  let currentUserProfile = null;
+  let appSettings = { baseFare: 3000, interAreaFare: 5000, commissionPct: 10, minBalance: -5000 };
+  let selectedCoords = null;
+  let mapInstance = null;
+  let mapMarker = null;
+
+  function initLocationDropdowns() {
+    const govs = Object.keys(IRAQ_LOCATIONS);
+    const regGov = document.getElementById("regGov");
+    const rideGov = document.getElementById("rideGov");
+    govs.forEach(g => {
+      regGov.innerHTML += `<option value="${g}">${g}</option>`;
+      rideGov.innerHTML += `<option value="${g}">${g}</option>`;
+    });
+    populateAreas();
+  }
+
+  window.populateAreas = function() {
+    const gov = document.getElementById("rideGov").value;
+    const areas = IRAQ_LOCATIONS[gov] || [];
+    const pickup = document.getElementById("pickupArea");
+    const dropoff = document.getElementById("dropoffArea");
+    pickup.innerHTML = "";
+    dropoff.innerHTML = "";
+    areas.forEach(a => {
+      pickup.innerHTML += `<option value="${a}">${a}</option>`;
+      dropoff.innerHTML += `<option value="${a}">${a}</option>`;
+    });
+    if (areas.length > 1) dropoff.selectedIndex = 1;
+    estimateFare();
+  };
+
+  window.estimateFare = function() {
+    const p = document.getElementById("pickupArea").value;
+    const d = document.getElementById("dropoffArea").value;
+    const fare = (p === d) ? Number(appSettings.baseFare) : Number(appSettings.interAreaFare);
+    document.getElementById("estimatedPriceDisplay").innerText = fare.toLocaleString() + " د.ع";
+    return fare;
+  };
+
+  function formatPhoneToEmail(input) {
+    const clean = input.trim();
+    if (clean.includes("@")) return clean;
+    if (!/^07[3-9][0-9]{8}$/.test(clean)) {
+      throw new Error("يرجى إدخال رقم هاتف عراقي صحيح مكون من 11 رقماً (يبدأ بـ 07)");
+    }
+    return `${clean}@taxi.iraq`;
+  }
+
+  window.showToast = function(msg) {
+    const t = document.getElementById("toast");
+    t.innerText = msg;
+    t.classList.remove("hidden");
+    setTimeout(() => t.classList.add("hidden"), 3500);
+  };
+
+  window.switchAuthTab = function(tab) {
+    document.getElementById("tabLogin").classList.toggle("active", tab === "login");
+    document.getElementById("tabRegister").classList.toggle("active", tab === "register");
+    document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+    document.getElementById("registerForm").classList.toggle("hidden", tab !== "register");
+  };
+
+  window.toggleDriverFields = function() {
+    const isDriver = document.getElementById("regRole").value === "driver";
+    document.getElementById("driverExtraFields").classList.toggle("hidden", !isDriver);
+  };
+
+  window.handleRegister = async function(e) {
+    e.preventDefault();
+    try {
+      const role = document.getElementById("regRole").value;
+      const name = document.getElementById("regName").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const gov = document.getElementById("regGov").value;
+      const password = document.getElementById("regPassword").value;
+      const carModel = document.getElementById("regCarModel").value.trim();
+      const carPlate = document.getElementById("regCarPlate").value.trim();
+
+      if (role === "driver" && (!carModel || !carPlate)) {
+        return showToast("يرجى إدخال نوع ورقم السيارة للسائق");
+      }
+
+      const email = formatPhoneToEmail(phone);
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+
+      await setDoc(doc(db, "taxi_users", cred.user.uid), {
+        uid: cred.user.uid,
+        name,
+        phone,
+        gov,
+        role,
+        approved: role === "passenger",
+        carModel: role === "driver" ? carModel : "",
+        carPlate: role === "driver" ? carPlate : "",
+        createdAt: serverTimestamp()
+      });
+
+      await setDoc(doc(db, "taxi_wallets", cred.user.uid), {
+        userId: cred.user.uid,
+        balance: 0,
+        totalEarned: 0,
+        totalCommission: 0
+      });
+
+      showToast("تم إنشاء الحساب بنجاح!");
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  window.handleLogin = async function(e) {
+    e.preventDefault();
+    try {
+      const identifier = document.getElementById("loginIdentifier").value;
+      const password = document.getElementById("loginPassword").value;
+      const email = formatPhoneToEmail(identifier);
+      await signInWithEmailAndPassword(auth, email, password);
+      showToast("تم تسجيل الدخول بنجاح");
+    } catch (err) {
+      showToast("خطأ في رقم الهاتف أو كلمة المرور");
+    }
+  };
+
+  window.logoutUser = async function() {
+    await signOut(auth);
+    location.reload();
+  };
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    if (!user) {
+      document.getElementById("authSection").classList.remove("hidden");
+      document.getElementById("userHeaderInfo").classList.add("hidden");
+      return;
+    }
+
+    document.getElementById("authSection").classList.add("hidden");
+    document.getElementById("userHeaderInfo").classList.remove("hidden");
+
+    onSnapshot(doc(db, "taxi_settings", "config"), (snap) => {
+      if (snap.exists()) {
+        appSettings = { ...appSettings, ...snap.data() };
+        document.getElementById("setBaseFare").value = appSettings.baseFare;
+        document.getElementById("setInterAreaFare").value = appSettings.interAreaFare;
+        document.getElementById("setCommissionPct").value = appSettings.commissionPct;
+        document.getElementById("setMinBalance").value = appSettings.minBalance;
+        estimateFare();
+      }
+    });
+
+    if (user.email === ADMIN_EMAIL) {
+      document.getElementById("headerUserName").innerText = "👑 الإدارة";
+      document.getElementById("adminSection").classList.remove("hidden");
+      loadAdminDashboard();
+      return;
+    }
+
+    onSnapshot(doc(db, "taxi_users", user.uid), (snap) => {
+      if (!snap.exists()) return;
+      currentUserProfile = snap.data();
+      document.getElementById("headerUserName").innerText = `${currentUserProfile.name}`;
+
+      if (currentUserProfile.role === "passenger") {
+        document.getElementById("passengerSection").classList.remove("hidden");
+        document.getElementById("rideGov").value = currentUserProfile.gov;
+        populateAreas();
+        listenPassengerRides();
+      } else if (currentUserProfile.role === "driver") {
+        document.getElementById("driverSection").classList.remove("hidden");
+        if (!currentUserProfile.approved) {
+          document.getElementById("driverPendingApproval").classList.remove("hidden");
+          document.getElementById("driverActiveDashboard").classList.add("hidden");
+        } else {
+          document.getElementById("driverPendingApproval").classList.add("hidden");
+          document.getElementById("driverActiveDashboard").classList.remove("hidden");
+          listenDriverDashboard();
+        }
+      }
+    });
+  });
+
+  window.toggleMap = function() {
+    const wrapper = document.getElementById("mapWrapper");
+    wrapper.classList.toggle("hidden");
+    if (!wrapper.classList.contains("hidden") && !mapInstance) {
+      mapInstance = L.map("mapContainer").setView([31.5284, 45.2038], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap"
+      }).addTo(mapInstance);
+
+      mapInstance.on("click", (e) => {
+        setMapPin(e.latlng.lat, e.latlng.lng);
+      });
+    }
+    setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 200);
+  };
+
+  window.locateUserGPS = function() {
+    if (!navigator.geolocation) return showToast("المتصفح لا يدعم GPS");
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const { latitude, longitude } = pos.coords;
+      if (mapInstance) mapInstance.setView([latitude, longitude], 16);
+      setMapPin(latitude, longitude);
+    }, () => showToast("تعذر تحديد الموقع، تأكد من تفعيل GPS"));
+  };
+
+  function setMapPin(lat, lng) {
+    selectedCoords = { lat, lng };
+    if (mapMarker) mapMarker.setLatLng([lat, lng]);
+    else mapMarker = L.marker([lat, lng]).addTo(mapInstance);
+    document.getElementById("gpsStatus").innerText = "✓ تم تثبيت الموقع";
+  }
+
+  window.createRide = async function(e) {
+    e.preventDefault();
+    try {
+      const gov = document.getElementById("rideGov").value;
+      const pickupArea = document.getElementById("pickupArea").value;
+      const dropoffArea = document.getElementById("dropoffArea").value;
+      const pickupLandmark = document.getElementById("pickupLandmark").value.trim();
+      const dropoffLandmark = document.getElementById("dropoffLandmark").value.trim();
+      const fare = estimateFare();
+
+      await addDoc(collection(db, "taxi_rides"), {
+        passengerId: currentUser.uid,
+        passengerName: currentUserProfile.name,
+        passengerPhone: currentUserProfile.phone,
+        driverId: null,
+        driverName: null,
+        driverPhone: null,
+        carInfo: null,
+        gov,
+        pickupArea,
+        pickupLandmark,
+        dropoffArea,
+        dropoffLandmark,
+        coords: selectedCoords,
+        fare,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+
+      document.getElementById("pickupLandmark").value = "";
+      document.getElementById("dropoffLandmark").value = "";
+      showToast("تم إرسال طلبك! جاري البحث عن أقرب سائق...");
+    } catch (err) {
+      showToast("حدث خطأ أثناء إرسال الطلب: " + err.message);
+    }
+  };
+
+  const STATUS_LABELS = {
+    pending: ["قيد انتظار سائق", "badge-pending"],
+    accepted: ["الكابتن في الطريق إليك", "badge-accepted"],
+    arrived: ["الكابتن وصل لنقطة الانطلاق", "badge-arrived"],
+    ongoing: ["الرحلة جارية الآن", "badge-ongoing"],
+    completed: ["رحلة مكتملة", "badge-completed"],
+    cancelled: ["ملغاة", "badge-cancelled"]
+  };
+
+  function listenPassengerRides() {
+    const q = query(collection(db, "taxi_rides"), where("passengerId", "==", currentUser.uid));
+    onSnapshot(q, (snap) => {
+      const list = document.getElementById("passengerRidesList");
+      if (snap.empty) {
+        list.innerHTML = "لا توجد رحلات سابقة.";
+        return;
+      }
+      const rides = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+      list.innerHTML = rides.map(r => {
+        const [label, cls] = STATUS_LABELS[r.status] || [r.status, ""];
+        return `<div class="ride-item">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <span class="badge ${cls}">${label}</span>
+            <strong style="color:var(--primary)">${Number(r.fare).toLocaleString()} د.ع</strong>
+          </div>
+          <div style="font-size:0.9rem;">🟢 <b>من:</b> ${r.pickupArea} (${r.pickupLandmark})</div>
+          <div style="font-size:0.9rem; margin-top:4px;">🔴 <b>إلى:</b> ${r.dropoffArea} (${r.dropoffLandmark})</div>
+          ${r.driverName ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid #334155; font-size:0.88rem;">
+            🚖 <b>الكابتن:</b> ${r.driverName} | 📞 <a href="tel:${r.driverPhone}" style="color:var(--primary)">${r.driverPhone}</a><br>
+            🚗 <b>السيارة:</b> ${r.carInfo}
+          </div>` : ""}
+          ${r.status === "pending" ? `<button onclick="cancelRide('${r.id}')" class="btn btn-danger btn-sm" style="margin-top:8px;">إلغاء الطلب</button>` : ""}
+        </div>`;
+      }).join("");
+    });
+  }
+
+  window.cancelRide = async function(rideId) {
+    await updateDoc(doc(db, "taxi_rides", rideId), { status: "cancelled" });
+    showToast("تم إلغاء الطلب");
+  };
+
+  let driverBalance = 0;
+  function listenDriverDashboard() {
+    onSnapshot(doc(db, "taxi_wallets", currentUser.uid), (snap) => {
+      if (snap.exists()) {
+        const w = snap.data();
+        driverBalance = Number(w.balance || 0);
+        document.getElementById("drvWalletBalance").innerText = driverBalance.toLocaleString() + " د.ع";
+        document.getElementById("drvTotalEarned").innerText = Number(w.totalEarned || 0).toLocaleString() + " د.ع";
+        document.getElementById("drvTotalComm").innerText = Number(w.totalCommission || 0).toLocaleString() + " د.ع";
+      }
+    });
+
+    onSnapshot(collection(db, "taxi_rides"), (snap) => {
+      const allRides = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      const activeRide = allRides.find(r => r.driverId === currentUser.uid && ["accepted", "arrived", "ongoing"].includes(r.status));
+      const curDiv = document.getElementById("driverCurrentRide");
+      if (!activeRide) {
+        curDiv.innerHTML = "لا توجد رحلة نشطة حالياً.";
+      } else {
+        const mapLink = activeRide.coords ? `<a href="https://www.google.com/maps?q=${activeRide.coords.lat},${activeRide.coords.lng}" target="_blank" class="btn btn-info btn-sm" style="margin-top:8px;">🗺️ فتح موقع الراكب GPS</a>` : "";
+        let nextBtn = "";
+        if (activeRide.status === "accepted") nextBtn = `<button onclick="updateRideStatus('${activeRide.id}', 'arrived')" class="btn btn-info" style="margin-top:10px;">📍 وصلت إلى نقطة انطلاق الراكب</button>`;
+        if (activeRide.status === "arrived") nextBtn = `<button onclick="updateRideStatus('${activeRide.id}', 'ongoing')" class="btn btn-primary" style="margin-top:10px;">▶️ بدء الرحلة</button>`;
+        if (activeRide.status === "ongoing") nextBtn = `<button onclick="completeRide('${activeRide.id}', ${activeRide.fare})" class="btn btn-success" style="margin-top:10px;">✅ إتمام الرحلة واستلام الأجرة</button>`;
+
+        curDiv.innerHTML = `<div class="ride-item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>الراكب: ${activeRide.passengerName}</strong>
+            <strong style="color:var(--primary)">${Number(activeRide.fare).toLocaleString()} د.ع</strong>
+          </div>
+          <div style="margin:6px 0;">📞 <a href="tel:${activeRide.passengerPhone}" style="color:var(--primary)">${activeRide.passengerPhone}</a></div>
+          <div>🟢 <b>الانطلاق:</b> ${activeRide.pickupArea} - ${activeRide.pickupLandmark}</div>
+          <div>🔴 <b>الوجهة:</b> ${activeRide.dropoffArea} - ${activeRide.dropoffLandmark}</div>
+          ${mapLink}
+          ${nextBtn}
+        </div>`;
+      }
+
+      const pending = allRides.filter(r => r.status === "pending" && r.gov === currentUserProfile.gov);
+      const availDiv = document.getElementById("availableRidesList");
+      if (pending.length === 0) {
+        availDiv.innerHTML = "لا توجد طلبات جديدة في محافظتك حالياً.";
+      } else {
+        availDiv.innerHTML = pending.map(r => `<div class="ride-item">
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <strong>${r.passengerName}</strong>
+            <strong style="color:var(--primary)">${Number(r.fare).toLocaleString()} د.ع</strong>
+          </div>
+          <div>🟢 <b>من:</b> ${r.pickupArea} (${r.pickupLandmark})</div>
+          <div>🔴 <b>إلى:</b> ${r.dropoffArea} (${r.dropoffLandmark})</div>
+          <button onclick="acceptRide('${r.id}')" class="btn btn-success" style="margin-top:10px;">قبول الرحلة</button>
+        </div>`).join("");
+      }
+    });
+  }
+
+  window.acceptRide = async function(rideId) {
+    if (driverBalance < Number(appSettings.minBalance)) {
+      return showToast("رصيد محفظتك غير كافٍ، يرجى شحن المحفظة من الإدارة");
+    }
+    await updateDoc(doc(db, "taxi_rides", rideId), {
+      status: "accepted",
+      driverId: currentUser.uid,
+      driverName: currentUserProfile.name,
+      driverPhone: currentUserProfile.phone,
+      carInfo: `${currentUserProfile.carModel} - ${currentUserProfile.carPlate}`
+    });
+    showToast("تم قبول الرحلة! توجه إلى نقطة الانطلاق");
+  };
+
+  window.updateRideStatus = async function(rideId, status) {
+    await updateDoc(doc(db, "taxi_rides", rideId), { status });
+    showToast("تم تحديث حالة الرحلة");
+  };
+
+  window.completeRide = async function(rideId, fare) {
+    const commission = Math.round((Number(fare) * Number(appSettings.commissionPct)) / 100);
+    await updateDoc(doc(db, "taxi_rides", rideId), { status: "completed", commission });
+    await updateDoc(doc(db, "taxi_wallets", currentUser.uid), {
+      balance: increment(-commission),
+      totalEarned: increment(Number(fare)),
+      totalCommission: increment(commission)
+    });
+    await addDoc(collection(db, "taxi_transactions"), {
+      userId: currentUser.uid,
+      rideId,
+      type: "commission_deduction",
+      amount: -commission,
+      fare: Number(fare),
+      createdAt: serverTimestamp()
+    });
+    showToast(`تمت الرحلة! استلمت ${Number(fare).toLocaleString()} د.ع (العمولة: ${commission.toLocaleString()} د.ع)`);
+  };
+
+  window.switchAdminTab = function(tab, el) {
+    document.querySelectorAll("#adminSection .tab").forEach(t => t.classList.remove("active"));
+    el.classList.add("active");
+    document.getElementById("adminDriversTab").classList.toggle("hidden", tab !== "drivers");
+    document.getElementById("adminRidesTab").classList.toggle("hidden", tab !== "rides");
+    document.getElementById("adminSettingsTab").classList.toggle("hidden", tab !== "settings");
+  };
+
+  function loadAdminDashboard() {
+    onSnapshot(query(collection(db, "taxi_users"), where("role", "==", "driver")), async (snap) => {
+      const div = document.getElementById("adminDriversList");
+      if (snap.empty) {
+        div.innerHTML = "لا يوجد سائقون مسجلون بعد.";
+        return;
+      }
+      let html = "";
+      for (const d of snap.docs) {
+        const u = d.data();
+        const wSnap = await getDoc(doc(db, "taxi_wallets", u.uid));
+        const bal = wSnap.exists() ? Number(wSnap.data().balance || 0) : 0;
+        html += `<div class="ride-item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>${u.name} (${u.gov})</strong>
+            <span class="badge ${u.approved ? 'badge-ongoing' : 'badge-pending'}">${u.approved ? 'مفعّل' : 'بانتظار الموافقة'}</span>
+          </div>
+          <div style="font-size:0.85rem; margin:4px 0;">📞 ${u.phone} | 🚗 ${u.carModel} (${u.carPlate})</div>
+          <div style="font-size:0.9rem; color:var(--primary); font-weight:700;">رصيد المحفظة: ${bal.toLocaleString()} د.ع</div>
+          <div class="row" style="margin-top:8px;">
+            <button onclick="toggleDriverApproval('${u.uid}', ${!u.approved})" class="btn ${u.approved ? 'btn-danger' : 'btn-success'} btn-sm">
+              ${u.approved ? 'إيقاف الحساب' : 'تفعيل السائق'}
+            </button>
+            <button onclick="topUpDriverWallet('${u.uid}')" class="btn btn-info btn-sm">➕ شحن رصيد</button>
+          </div>
+        </div>`;
+      }
+      div.innerHTML = html;
+    });
+
+    onSnapshot(collection(db, "taxi_rides"), (snap) => {
+      const div = document.getElementById("adminRidesList");
+      const rides = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      div.innerHTML = rides.map(r => `<div class="ride-item">
+        <div style="display:flex; justify-content:space-between;">
+          <span><b>${r.passengerName}</b> ➔ ${r.driverName || 'بانتظار سائق'}</span>
+          <strong style="color:var(--primary)">${Number(r.fare).toLocaleString()} د.ع</strong>
+        </div>
+        <div style="font-size:0.85rem; color:var(--muted);">${r.gov}: ${r.pickupArea} إلى ${r.dropoffArea} | الحالة: ${r.status}</div>
+      </div>`).join("") || "لا توجد رحلات.";
+    });
+  }
+
+  window.toggleDriverApproval = async function(uid, approved) {
+    await updateDoc(doc(db, "taxi_users", uid), { approved });
+    showToast(approved ? "تم تفعيل السائق" : "تم إيقاف السائق");
+  };
+
+  window.topUpDriverWallet = async function(uid) {
+    const amountStr = prompt("أدخل مبلغ الشحن بالدينار العراقي (مثال: 10000):");
+    const amount = Number(amountStr);
+    if (!amount || amount <= 0) return;
+    await updateDoc(doc(db, "taxi_wallets", uid), { balance: increment(amount) });
+    await addDoc(collection(db, "taxi_transactions"), {
+      userId: uid,
+      type: "admin_topup",
+      amount,
+      createdAt: serverTimestamp()
+    });
+    showToast(`تم شحن ${amount.toLocaleString()} د.ع لمحفظة السائق`);
+  };
+
+  window.saveAdminSettings = async function() {
+    await setDoc(doc(db, "taxi_settings", "config"), {
+      baseFare: Number(document.getElementById("setBaseFare").value),
+      interAreaFare: Number(document.getElementById("setInterAreaFare").value),
+      commissionPct: Number(document.getElementById("setCommissionPct").value),
+      minBalance: Number(document.getElementById("setMinBalance").value)
+    }, { merge: true });
+    showToast("تم حفظ إعدادات التسعيرة والعمولة بنجاح!");
+  };
+
+  initLocationDropdowns();
+</script>
+</body>
+</html>
